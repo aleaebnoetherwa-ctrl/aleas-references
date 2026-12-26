@@ -38,7 +38,10 @@
         <input id="submitTitleProject" name="title_project" required placeholder="Project Name">
       </div>
 
-      <fieldset class="submit-tags">
+      <label for="submitNotes">Notes</label>
+        <textarea id="submitNotes" name="notes" rows="4" maxlength="5000" placeholder="Optional · Visible with the reference"></textarea>
+
+        <fieldset class="submit-tags">
         <legend>Existing tags</legend>
         <div class="tag-search submit-tag-search">
           <label for="submitTagSearch">Search tags</label>
@@ -57,6 +60,7 @@
 
       <button type="submit">Save changes</button>
       <button id="duplicateReference" type="button">Duplicate entry</button>
+      <button id="deleteReference" type="button">Delete reference</button>
       <p id="submitStatus" aria-live="polite"></p>
     </form>
   </section>

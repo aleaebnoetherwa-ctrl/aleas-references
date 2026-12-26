@@ -16,7 +16,7 @@ let currentIndex = 0;
 let currentMatches = [];
 let selectedSubmitTags = new Set();
 
-const DISCIPLINES = ["architektur", "kunst", "objekt", "design"];
+const DISCIPLINES = ["architecture", "art", "object", "design"];
 const LOCATION_GROUP = "Location";
 const LOCATION_COUNTRY_GROUP = "Location (country)";
 const LOCATION_CITY_GROUP = "Location (city)";
@@ -160,18 +160,22 @@ async function getSupabaseErrorMessage(response) {
 }
 
 function applyReferenceData(data) {
-  const groups = data.tagGroups || {};
-  const disciplines = [...new Set([...DISCIPLINES, ...(groups.Disziplin || [])])];
+  const groups = { ...data.tagGroups };
+  if (groups.Disziplin) {
+    groups.Discipline = [...(groups.Discipline || []), ...groups.Disziplin];
+    delete groups.Disziplin;
+  }
+  const disciplines = [...new Set([...DISCIPLINES, ...(groups.Discipline || [])])];
   // Keep the existing archive filterable until the one-time migration is run.
   items = (data.items || []).map(item => {
-    if (!groups.Disziplin && Date.parse(item.created_at) < Date.parse("2026-12-27T00:00:00+01:00")
+    if (!groups.Discipline && Date.parse(item.created_at) < Date.parse("2026-12-27T00:00:00+01:00")
         && !item.tags.some(tag => disciplines.includes(tag))) {
-      return { ...item, tags: [...item.tags, "architektur"] };
+      return { ...item, tags: [...item.tags, "architecture"] };
     }
     return item;
   });
   if (document.querySelector(".gallery")) shuffleItems();
-  tagGroups = organizeTagGroups(deduplicateTagGroups({ ...groups, Disziplin: disciplines }));
+  tagGroups = organizeTagGroups(deduplicateTagGroups({ ...groups, Discipline: disciplines }));
 }
 
 function initializePage() {
@@ -240,7 +244,7 @@ function initMobileNotice() {
   document.body.appendChild(notice);
 }
 
-async function loadRemoteReferenceData() {
+async function loadRemoteReferenceData(withNotes = true) {
   if (!createSupabaseClient()) {
     return null;
   }
@@ -248,7 +252,7 @@ async function loadRemoteReferenceData() {
   try {
     const [references, groups] = await Promise.all([
       supabaseGet("references", {
-        select: "id,image,source,title,tags,created_at",
+        select: "id,image,source,title,tags,created_at" + (withNotes ? ",notes" : ""),
         status: "eq.approved",
         order: "created_at.desc"
       }),
@@ -263,6 +267,7 @@ async function loadRemoteReferenceData() {
       tagGroups: buildTagGroups(groups)
     };
   } catch (error) {
+    if (withNotes && /notes/i.test(error.message)) return loadRemoteReferenceData(false);
     console.warn("Could not load Supabase data.", error);
     return null;
   }
@@ -361,7 +366,8 @@ function normalizeTagGroups(groups) {
 }
 
 function normalizeTagList(tags) {
-  return [...new Set((tags || []).map(tag => cleanTag(tag)).filter(Boolean))];
+  const translated = new Map([["architektur", "architecture"], ["kunst", "art"], ["objekt", "object"]]);
+  return [...new Set((tags || []).map(cleanTag).map(tag => translated.get(tag) || tag).filter(Boolean))];
 }
 
 function getAllTagEntries() {
@@ -384,7 +390,7 @@ function getCategoryLabel(category) {
 }
 
 function getVisibleTagGroupNames() {
-  return ["Disziplin", ...Object.keys(tagGroups).filter(category => category !== "Disziplin" && !listIncludes(LOCATION_SUBGROUPS, category))];
+  return ["Discipline", ...Object.keys(tagGroups).filter(category => category !== "Discipline" && !listIncludes(LOCATION_SUBGROUPS, category))];
 }
 
 function organizeTagGroups(groups) {
@@ -664,6 +670,44 @@ function setReferenceImage(image, item) {
   image.src = local || original;
 }
 
+function openReference(item) {
+  const dialog = document.getElementById("referenceDetail");
+  const link = dialog.querySelector("a");
+  const photo = link.querySelector("img");
+  const tags = dialog.querySelector(".detail-tags");
+  link.removeAttribute("href");
+  link.removeAttribute("title");
+  if (/^https?:\/\//i.test(item.source || "")) {
+    link.href = item.source;
+    link.title = "Open source in a new tab";
+  }
+  // Replace the image so fallback listeners belong to this reference only.
+  const image = document.createElement("img");
+  image.alt = item.title;
+  setReferenceImage(image, item);
+  photo.replaceWith(image);
+  dialog.querySelector("h2").textContent = item.title;
+  dialog.querySelector("p").textContent = item.notes || "";
+  tags.replaceChildren();
+  item.tags.forEach(tag => {
+    const button = document.createElement("button");
+    button.textContent = tag;
+    button.classList.toggle("selected", activeTags.includes(tag));
+    button.onclick = () => {
+      dialog.close();
+      selectFilterTag(tag);
+      document.querySelector(".filters").scrollIntoView({ block: "start" });
+    };
+    tags.appendChild(button);
+  });
+  dialog.querySelector(".detail-edit").onclick = () => openReferenceEditor(item);
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
 function generateGallery() {
   const gallery = document.querySelector(".gallery");
   if (!gallery) return;
@@ -680,51 +724,27 @@ function generateGallery() {
     const image = document.createElement("img");
     image.loading = "lazy";
     setReferenceImage(image, item);
+    image.addEventListener("error", () => div.classList.add("missing-image"));
     image.alt = item.title;
 
-    const title = document.createElement("p");
+    const content = document.createElement("button");
+    content.className = "reference-card";
+    content.type = "button";
+    content.setAttribute("aria-haspopup", "dialog");
+    content.setAttribute("aria-label", item.title);
+    content.onclick = () => openReference(item);
+    const title = document.createElement("span");
     title.textContent = item.title;
+    content.append(image, title);
 
-    const content = item.source ? document.createElement("a") : div;
-    const tagMenu = document.createElement("div");
-    tagMenu.className = "item-tags";
-
-    const dots = document.createElement("span");
-    dots.className = "item-tags-dots";
-    dots.textContent = "⋮";
-
-    const tagList = document.createElement("div");
-    tagList.className = "item-tags-list";
-    tagList.textContent = normalizeTagList(item.tags).join(", ");
-
-    const tagPanel = document.createElement("div");
-    tagPanel.className = "item-tags-panel";
-
-    const editButton = document.createElement("button");
-    editButton.className = "item-menu-button item-edit-button";
-    editButton.type = "button";
-    editButton.textContent = "Edit (code only)";
-    editButton.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      openReferenceEditor(item);
-    });
-
-    tagMenu.appendChild(dots);
-    tagPanel.appendChild(tagList);
-    tagPanel.appendChild(editButton);
-    tagMenu.appendChild(tagPanel);
-
-    if (item.source) {
-      content.href = item.source;
-      content.target = "_blank";
-      content.rel = "noopener noreferrer";
-      div.appendChild(content);
-    }
-
-    content.appendChild(image);
-    content.appendChild(title);
-    div.appendChild(tagMenu);
+    const edit = document.createElement("button");
+    edit.className = "card-edit";
+    edit.type = "button";
+    edit.textContent = "⋮";
+    edit.setAttribute("aria-label", "Edit " + item.title);
+    edit.title = "Edit (code only)";
+    edit.onclick = () => openReferenceEditor(item);
+    div.append(content, edit);
 
     gallery.appendChild(div);
   });
@@ -781,7 +801,7 @@ async function saveWithImage(record, save) {
   const input = document.getElementById("imageFile");
   const file = input.files[0];
   if (!input.reportValidity() || input.disabled) return { error: new Error("Check the image selection.") };
-  const buttons = document.querySelectorAll("#submitForm button[type=submit], #duplicateReference");
+  const buttons = document.querySelectorAll("#submitForm button[type=submit], #duplicateReference, #deleteReference");
   input.disabled = true;
   buttons.forEach(button => button.disabled = true);
   try {
@@ -845,6 +865,7 @@ function initSubmitForm() {
     const record = {
       image: "",
       source: getFormValue(formData, "source") || null,
+      notes: getFormValue(formData, "notes"),
       title: buildSubmitTitle(formData),
       tags,
       submitter_name: getFormValue(formData, "submitter_name") || null,
@@ -1049,6 +1070,7 @@ function getProjectSearchText(item) {
     titleParts.author,
     titleParts.project,
     item.source,
+    item.notes,
     ...(item.tags || [])
   ].join(" "));
 }
@@ -1128,6 +1150,25 @@ function initEditForm(form, status) {
 
   fillEditForm(reference);
 
+  const remove = document.getElementById("deleteReference");
+  remove.addEventListener("click", async () => {
+    if (!window.confirm("Delete “" + reference.title + "” from the archive? This cannot be undone.")) return;
+    const secret = window.prompt("Enter the private deletion code:");
+    if (!secret?.trim()) return;
+    form.inert = true;
+    try {
+      const { error } = await supabaseRpc("delete_reference", {
+        p_id: referenceId, p_delete_code: secret.trim()
+      });
+      if (error) throw error;
+      window.location.replace("index.html");
+    } catch (error) {
+      setSubmitStatus(status, error.message);
+    } finally {
+      form.inert = false;
+    }
+  });
+
   if (duplicateButton) {
     duplicateButton.addEventListener("click", () => {
       duplicateEditedReference(form, status);
@@ -1151,6 +1192,7 @@ function initEditForm(form, status) {
       id: referenceId,
       image: getFormValue(formData, "image"),
       source: getFormValue(formData, "source") || null,
+      notes: getFormValue(formData, "notes"),
       title: buildSubmitTitle(formData),
       tags
     };
@@ -1170,6 +1212,7 @@ function initEditForm(form, status) {
       return;
     }
 
+    Object.assign(reference, record);
     document.getElementById("submitImage").value = record.image;
     setSubmitStatus(status, "Changes saved.");
   });
@@ -1189,6 +1232,7 @@ async function duplicateEditedReference(form, status) {
   const record = {
     image: getFormValue(formData, "image"),
     source: getFormValue(formData, "source") || null,
+    notes: getFormValue(formData, "notes"),
     title: buildDuplicateSubmitTitle(formData),
     tags,
     submitter_name: "alea",
@@ -1227,6 +1271,7 @@ function fillEditForm(reference) {
   const titleParts = splitReferenceTitle(reference.title);
 
   document.getElementById("submitImage").value = reference.image || "";
+  document.getElementById("submitNotes").value = reference.notes || "";
   document.getElementById("submitSource").value = reference.source || "";
   document.getElementById("submitTitleAuthor").value = titleParts.author;
   document.getElementById("submitTitleProject").value = titleParts.project;
@@ -1241,7 +1286,8 @@ function fillEditForm(reference) {
 async function submitReference(record, newTagsByCategory) {
   const hasNewTags = getNewTagValues(newTagsByCategory).length > 0;
 
-  const { error: rpcError } = await supabaseRpc("submit_reference", {
+  const { error: rpcError } = await supabaseRpc(record.notes ? "submit_reference_notes" : "submit_reference", {
+    ...(record.notes ? { p_notes: record.notes } : {}),
     p_image: record.image,
     p_source: record.source,
     p_title: record.title,
@@ -1257,6 +1303,8 @@ async function submitReference(record, newTagsByCategory) {
 
   console.warn("submit_reference RPC failed.", rpcError);
 
+  if (record.notes) return { error: rpcError };
+  delete record.notes;
   if (hasNewTags) {
     return {
       error: new Error("New tags could not be saved in Supabase. Please run supabase-schema.sql again.")
@@ -1267,7 +1315,10 @@ async function submitReference(record, newTagsByCategory) {
 }
 
 async function updateReference(record, newTagsByCategory, code) {
-  const { error } = await supabaseRpc("update_reference", {
+  const reference = items.find(item => item.id === record.id);
+  const changed = record.notes !== (reference?.notes || "");
+  const { error } = await supabaseRpc(changed ? "update_reference_notes" : "update_reference", {
+    ...(changed ? { p_notes: record.notes } : {}),
     p_id: record.id,
     p_code: code,
     p_image: record.image,
@@ -1540,7 +1591,7 @@ function getSubmitCategoryOptions() {
     );
   });
 
-  return options.sort((a, b) => Number(a.value === "Disziplin") - Number(b.value === "Disziplin"));
+  return options.sort((a, b) => Number(a.value === "Discipline") - Number(b.value === "Discipline"));
 }
 
 function parseSubmitCategoryValue(value) {
@@ -1623,21 +1674,21 @@ function buildDuplicateSubmitTitle(formData) {
   const project = getFormValue(formData, "title_project");
   const image = getFormValue(formData, "image");
   const source = getFormValue(formData, "source");
-  const baseProject = project.replace(/\s+kopie\d+$/i, "").trim() || project;
+  const baseProject = project.replace(/\s+(?:kopie|copy)\d+$/i, "").trim() || project;
   const existingTitles = items
     .filter(item => String(item.image || "") === image)
     .filter(item => String(item.source || "") === source)
     .map(item => item.title);
 
   for (let index = 1; index < 1000; index += 1) {
-    const duplicateTitle = [author, `${baseProject} kopie${index}`].filter(Boolean).join("  —  ");
+    const duplicateTitle = [author, `${baseProject} copy${index}`].filter(Boolean).join("  —  ");
 
     if (!listIncludes(existingTitles, duplicateTitle)) {
       return duplicateTitle;
     }
   }
 
-  return [author, `${baseProject} kopie${Date.now()}`].filter(Boolean).join("  —  ");
+  return [author, `${baseProject} copy${Date.now()}`].filter(Boolean).join("  —  ");
 }
 
 function splitReferenceTitle(title) {

@@ -665,7 +665,8 @@ button.selected,
 
 .gallery {
   column-count: 5;
-  column-gap: 10px;
+  column-gap: clamp(18px, 2vw, 36px);
+  padding: 16px 2vw;
 }
 
 /* ----------- ITEMS ----------- */
@@ -678,114 +679,80 @@ button.selected,
   break-inside: avoid;
   -webkit-column-break-inside: avoid;
   page-break-inside: avoid;
-  margin: 0 0 10px;
+  margin: 0 0 clamp(18px, 2vw, 36px);
   overflow: hidden;
 }
 
-.item a {
+button.reference-card {
   display: block;
-  color: inherit;
-  text-decoration: none;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: white;
+  border-radius: 0;
 }
-
-/* ----------- IMAGES ----------- */
-
-.item img {
+.reference-card img {
   width: 100%;
   height: auto;
   display: block;
-  transition: opacity 0.2s ease;
+  transition: opacity .16s ease;
 }
-
-/* ----------- HOVER LABEL ----------- */
-
-.item p {
+.reference-card span {
   position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 6px 8px;
-  font-size: 12px;
-  line-height: 1.25;
-  background: rgba(255, 255, 255, 0.94);
-  color: black;
-  border-radius: 3px;
-  opacity: 0;
-  transition: 0.2s;
-  pointer-events: none;
-  width: max-content;
-  max-width: calc(100% - 20px);
-}
-
-.item:hover img {
-  opacity: 0.6;
-}
-
-.item:hover p {
-  opacity: 1;
-}
-
-.item-tags {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  opacity: 0;
-  pointer-events: auto;
-  transition: opacity 0.2s ease;
-}
-
-.item-tags-dots {
-  display: block;
-  width: 24px;
-  height: 24px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.94);
-  color: black;
-  font-size: 18px;
-  line-height: 22px;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  overflow: auto;
+  padding: 10px 20px;
+  font-size: clamp(14px, 1.25vw, 24px);
+  font-weight: 700;
+  line-height: 1.15;
   text-align: center;
-}
-
-.item-tags-panel {
-  position: absolute;
-  top: 24px;
-  right: 0;
-  width: max-content;
-  max-width: min(280px, calc(100vw - 48px));
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity .16s ease;
 }
-
-.item-tags-list {
-  padding: 6px 7px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.96);
-  font-size: 11px;
-  line-height: 1.35;
-  color: black;
-  text-align: right;
+.card-edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 6px;
+  border: 0;
+  font-size: 18px;
+  opacity: 0;
 }
-
-.item-menu-button {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  padding: 5px 7px;
-  background: white;
-  font-size: 11px;
+.missing-image .reference-card { aspect-ratio: 4 / 3; }
+.missing-image img { display: none; }
+.missing-image .reference-card span { opacity: 1; }
+.item:focus-within .card-edit { opacity: 1; }
+.reference-card:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .item:hover img { opacity: 0; }
+  .item:hover .reference-card span, .item:hover .card-edit { opacity: 1; }
 }
-
-.item:hover .item-tags {
-  opacity: 1;
+body:has(#referenceDetail[open]) { overflow: hidden; }
+#referenceDetail {
+  width: min(92vw, 1000px);
+  max-width: 96vw;
+  max-height: 94dvh;
+  border: 0;
+  padding: 0;
+  overscroll-behavior: contain;
 }
-
-.item-tags:hover .item-tags-panel {
-  opacity: 1;
-  pointer-events: auto;
-}
+#referenceDetail::backdrop { background: rgb(255 255 255 / 94%); }
+#referenceDetail article { padding: 0 12px 16px; }
+#referenceDetail form { display: flex; justify-content: flex-end; padding: 6px 0; }
+#referenceDetail form button, .detail-edit { font-size: 13px; padding: 4px 8px; }
+#referenceDetail a { display: block; }
+#referenceDetail img { display: block; width: 100%; height: auto; max-height: 65dvh; object-fit: contain; }
+#referenceDetail h2 { font-size: 18px; margin: 12px 0; overflow-wrap: anywhere; }
+#referenceDetail p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#referenceDetail p:empty { display: none; }
+.detail-tags { display: flex; gap: 5px; overflow-x: auto; padding: 12px 0 4px; }
+.detail-tags button { white-space: nowrap; padding: 3px 6px; font-size: 12px; }
+#submitNotes { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; resize: vertical; border: 1px solid var(--soft-2); border-radius: 3px; }
+#deleteReference { color: #a62116; justify-self: start; }
 
 /* ----------- FILTER RESULT ----------- */
 
@@ -899,11 +866,11 @@ button.selected,
 
   .gallery {
     column-count: 2;
-    column-gap: 8px;
+    column-gap: 14px;
   }
 
   .item {
-    margin-bottom: 8px;
+    margin-bottom: 14px;
   }
 
   .filters {

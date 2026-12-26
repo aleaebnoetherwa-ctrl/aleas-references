@@ -4,7 +4,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Aleas Referenzen</title>
+  <title>Alea’s References</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
   <div class="header">
     <img src="images/logo.png" class="logo">
     <div>
-      <h1>Aleas Referenzen</h1>
+      <h1>Alea’s References</h1>
       <p class="site-intro">A personal archive of references across disciplines.</p>
     </div>
   </div>
@@ -39,8 +39,8 @@
       <button id="pdfButton" class="filter-toggle" type="button">Export PDF with current filters</button>
     </div>
 
-    <div class="filter-group" data-group="Disziplin">
-      <h2>Disziplin</h2>
+    <div class="filter-group" data-group="Discipline">
+      <h2>Discipline</h2>
       <div class="buttons"></div>
     </div>
 
@@ -100,6 +100,16 @@
   <div id="printPages"></div>
 
   <div class="gallery"></div>
+  <dialog id="referenceDetail" aria-labelledby="detailTitle">
+    <article>
+      <form method="dialog"><button autofocus>Close ×</button></form>
+      <a target="_blank" rel="noopener noreferrer"><img alt=""></a>
+      <div class="detail-tags" aria-label="Filter by tag"></div>
+      <h2 id="detailTitle"></h2>
+      <p></p>
+      <button class="detail-edit" type="button">Edit (code only)</button>
+    </article>
+  </dialog>
 
 
 
