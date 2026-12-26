@@ -1119,3 +1119,24 @@ button.selected,
     pointer-events: none !important;
   }
 }
+
+.image-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 10px;
+  min-width: 0;
+  border: 1px dashed #999;
+  border-radius: 3px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.image-drop strong { color: #111; font-weight: 500; }
+.image-drop:hover, .image-drop.dragging, .image-drop:focus-within {
+  background: #f5f5f5;
+  border-color: #111;
+}
+.image-drop:focus-within { outline: 2px solid #111; }
+.image-drop input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+.image-drop img { max-width: 100%; max-height: 140px; }

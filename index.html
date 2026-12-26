@@ -13,12 +13,13 @@
     <img src="images/logo.png" class="logo">
     <div>
       <h1>Aleas Referenzen</h1>
-      <p class="site-intro">A personal architecture reference archive for filtering project references.</p>
+      <p class="site-intro">A personal archive of references across disciplines.</p>
     </div>
   </div>
 
   <nav class="page-actions" aria-label="Page actions">
-    <button id="imageCount" class="filter-toggle" type="button">81 references</button>
+    <button id="imageCount" class="filter-toggle" type="button">Filter references</button>
+    <button id="shuffle" type="button">Shuffle</button>
     <a class="button-link" href="submit.html">Add reference</a>
   </nav>
 
@@ -36,6 +37,11 @@
       </div>
       <button id="clearFilters" type="button">Deselect all</button>
       <button id="pdfButton" class="filter-toggle" type="button">Export PDF with current filters</button>
+    </div>
+
+    <div class="filter-group" data-group="Disziplin">
+      <h2>Disziplin</h2>
+      <div class="buttons"></div>
     </div>
 
     <div class="filter-group" data-group="Author">
@@ -103,7 +109,8 @@
   </footer>
 
 <script src="supabase-config.js"></script>
-<script src="script.js"></script>
+<script src="images/references.js"></script>
+  <script src="script.js"></script>
 
 </body>
 </html>

@@ -20,8 +20,13 @@
 
   <section class="submit-reference">
     <form id="submitForm">
-      <label for="submitImage">Image URL</label>
-      <input id="submitImage" name="image" type="url" required placeholder="https://example.com/image.jpg">
+      <span>Replace image</span>
+        <label class="image-drop">
+          <img hidden alt="Selected image">
+          <strong>Drop an image here or click to choose</strong>
+          <small>JPG, PNG, WebP or GIF · Max 10 MB · Optional</small>
+          <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+        </label><input id="submitImage" name="image" type="hidden">
 
       <label for="submitSource">Source URL</label>
       <input id="submitSource" name="source" type="url" placeholder="https://example.com/project-page/">
@@ -57,6 +62,7 @@
   </section>
 
   <script src="supabase-config.js"></script>
+  <script src="images/references.js"></script>
   <script src="script.js"></script>
 
 </body>

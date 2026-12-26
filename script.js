@@ -16,6 +16,7 @@ let currentIndex = 0;
 let currentMatches = [];
 let selectedSubmitTags = new Set();
 
+const DISCIPLINES = ["architektur", "kunst", "objekt", "design"];
 const LOCATION_GROUP = "Location";
 const LOCATION_COUNTRY_GROUP = "Location (country)";
 const LOCATION_CITY_GROUP = "Location (city)";
@@ -159,8 +160,18 @@ async function getSupabaseErrorMessage(response) {
 }
 
 function applyReferenceData(data) {
-  items = data.items || [];
-  tagGroups = organizeTagGroups(deduplicateTagGroups(data.tagGroups || {}));
+  const groups = data.tagGroups || {};
+  const disciplines = [...new Set([...DISCIPLINES, ...(groups.Disziplin || [])])];
+  // Keep the existing archive filterable until the one-time migration is run.
+  items = (data.items || []).map(item => {
+    if (!groups.Disziplin && Date.parse(item.created_at) < Date.parse("2026-12-27T00:00:00+01:00")
+        && !item.tags.some(tag => disciplines.includes(tag))) {
+      return { ...item, tags: [...item.tags, "architektur"] };
+    }
+    return item;
+  });
+  if (document.querySelector(".gallery")) shuffleItems();
+  tagGroups = organizeTagGroups(deduplicateTagGroups({ ...groups, Disziplin: disciplines }));
 }
 
 function initializePage() {
@@ -373,7 +384,7 @@ function getCategoryLabel(category) {
 }
 
 function getVisibleTagGroupNames() {
-  return Object.keys(tagGroups).filter(category => !listIncludes(LOCATION_SUBGROUPS, category));
+  return ["Disziplin", ...Object.keys(tagGroups).filter(category => category !== "Disziplin" && !listIncludes(LOCATION_SUBGROUPS, category))];
 }
 
 function organizeTagGroups(groups) {
@@ -451,7 +462,25 @@ function initFilterCategories() {
   });
 }
 
+function shuffleItems() {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+}
+
 function initFilterControls() {
+  const shuffle = document.getElementById("shuffle");
+  if (shuffle) shuffle.addEventListener("click", () => {
+    const gallery = document.querySelector(".gallery");
+    const cards = new Map(items.map((item, i) => [item, images[i]]));
+    shuffleItems();
+    items.forEach(item => gallery.appendChild(cards.get(item)));
+    images = gallery.querySelectorAll(".item");
+    currentIndex = 0;
+    filterImages();
+  });
+
   const filterToggle = document.getElementById("imageCount");
   const filters = document.querySelector(".filters");
   const clearFilters = document.getElementById("clearFilters");
@@ -625,6 +654,16 @@ function openReferenceEditor(item) {
   window.location.href = `edit.html?id=${encodeURIComponent(item.id)}`;
 }
 
+function setReferenceImage(image, item) {
+  const original = item.image || "";
+  const local = window.referenceImages?.[original];
+  if (local) image.addEventListener("error", event => {
+    event.stopImmediatePropagation();
+    image.src = original;
+  }, { once: true });
+  image.src = local || original;
+}
+
 function generateGallery() {
   const gallery = document.querySelector(".gallery");
   if (!gallery) return;
@@ -639,7 +678,8 @@ function generateGallery() {
     div.dataset.referenceKey = getReferenceKey(item);
 
     const image = document.createElement("img");
-    image.src = item.image;
+    image.loading = "lazy";
+    setReferenceImage(image, item);
     image.alt = item.title;
 
     const title = document.createElement("p");
@@ -692,11 +732,92 @@ function generateGallery() {
   updateImageCount(items.length);
 }
 
+const imageTypes = new Map([
+  ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"], ["image/gif", "gif"]
+]);
+let uploadedFile;
+let uploadedUrl;
+
+function initImageDrop() {
+  const input = document.getElementById("imageFile");
+  const drop = input.closest(".image-drop");
+  const preview = drop.querySelector("img");
+  const caption = drop.querySelector("strong");
+  const initial = caption.textContent;
+
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    URL.revokeObjectURL(preview.src);
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    const error = file && (!imageTypes.has(file.type) || !file.size || file.size > 10485760)
+      ? "Choose a JPG, PNG, WebP or GIF up to 10 MB." : "";
+    input.setCustomValidity(error);
+    caption.textContent = error || file?.name || initial;
+    if (!file || error) return;
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+  });
+  drop.addEventListener("dragover", event => {
+    event.preventDefault();
+    drop.classList.add("dragging");
+  });
+  drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
+  drop.addEventListener("drop", event => {
+    event.preventDefault();
+    drop.classList.remove("dragging");
+    if (input.disabled) return;
+    input.files = event.dataTransfer.files;
+    input.dispatchEvent(new Event("change"));
+    if (input.files.length !== 1) {
+      input.setCustomValidity("Drop one image file.");
+      caption.textContent = input.validationMessage;
+      preview.hidden = true;
+    }
+  });
+}
+
+async function saveWithImage(record, save) {
+  const input = document.getElementById("imageFile");
+  const file = input.files[0];
+  if (!input.reportValidity() || input.disabled) return { error: new Error("Check the image selection.") };
+  const buttons = document.querySelectorAll("#submitForm button[type=submit], #duplicateReference");
+  input.disabled = true;
+  buttons.forEach(button => button.disabled = true);
+  try {
+    if (file && file !== uploadedFile) {
+      try {
+        await document.querySelector(".image-drop img").decode();
+      } catch {
+        throw new Error("This image cannot be opened. Choose another file.");
+      }
+      const { url } = getSupabaseConfig();
+      const path = "alea-reference-images/" + crypto.randomUUID() + "." + imageTypes.get(file.type);
+      const response = await fetch(url + "/storage/v1/object/" + path, {
+        method: "POST",
+        headers: getSupabaseHeaders({ "Content-Type": file.type }),
+        body: file
+      });
+      if (!response.ok) throw new Error("Upload failed. " + await getSupabaseErrorMessage(response));
+      uploadedFile = file;
+      uploadedUrl = url + "/storage/v1/object/public/" + path;
+    }
+    if (file) record.image = uploadedUrl;
+    return await save();
+  } catch (error) {
+    return { error };
+  } finally {
+    input.disabled = false;
+    buttons.forEach(button => button.disabled = false);
+  }
+}
+
 function initSubmitForm() {
   const form = document.getElementById("submitForm");
   if (!form) return;
 
   const status = document.getElementById("submitStatus");
+  initImageDrop();
   const isEditMode = document.body.classList.contains("edit-page");
   selectedSubmitTags = new Set();
   runInitStep("submit tag selector", createSubmitTagSelector);
@@ -722,7 +843,7 @@ function initSubmitForm() {
     const tags = [...new Set([...selectedSubmitTags, ...newTags])];
 
     const record = {
-      image: getFormValue(formData, "image"),
+      image: "",
       source: getFormValue(formData, "source") || null,
       title: buildSubmitTitle(formData),
       tags,
@@ -730,14 +851,14 @@ function initSubmitForm() {
       status: isAutoApprovedSubmitter(getFormValue(formData, "submitter_name")) ? "approved" : "pending"
     };
 
-    if (!record.image || !record.title || record.tags.length === 0) {
+    if (!document.getElementById("imageFile").files.length || !record.title || record.tags.length === 0) {
       setSubmitStatus(status, "Please add an image, a title, and at least one tag.");
       return;
     }
 
     setSubmitStatus(status, "Saving...");
 
-    const { error } = await submitReference(record, newTagsByCategory);
+    const { error } = await saveWithImage(record, () => submitReference(record, newTagsByCategory));
 
     if (error) {
       console.error(error);
@@ -849,7 +970,7 @@ function renderProjectCheckResults(query, results, emptyText = "Existing matches
     thumbnail.className = "project-check-thumb";
     thumbnail.alt = "";
     thumbnail.loading = "lazy";
-    thumbnail.src = item.image || "";
+    setReferenceImage(thumbnail, item);
     thumbnail.addEventListener("error", () => {
       thumbnail.style.visibility = "hidden";
     });
@@ -1041,7 +1162,7 @@ function initEditForm(form, status) {
 
     setSubmitStatus(status, "Saving changes...");
 
-    const { error } = await updateReference(record, newTagsByCategory, code);
+    const { error } = await saveWithImage(record, () => updateReference(record, newTagsByCategory, code));
 
     if (error) {
       console.error(error);
@@ -1049,6 +1170,7 @@ function initEditForm(form, status) {
       return;
     }
 
+    document.getElementById("submitImage").value = record.image;
     setSubmitStatus(status, "Changes saved.");
   });
 }
@@ -1080,7 +1202,7 @@ async function duplicateEditedReference(form, status) {
 
   setSubmitStatus(status, "Duplicating entry...");
 
-  const { error } = await submitReference(record, newTagsByCategory);
+  const { error } = await saveWithImage(record, () => submitReference(record, newTagsByCategory));
 
   if (error) {
     console.error(error);
@@ -1306,7 +1428,6 @@ function addNewSubmitTagRow() {
 }
 
 function initSubmitFieldSuggestions() {
-  setInputDatalist("submitImage", "submitImageSuggestions", getUniqueItemValues(item => item.image));
   setInputDatalist("submitSource", "submitSourceSuggestions", getUniqueItemValues(item => item.source));
 
   const titleParts = items.map(item => splitReferenceTitle(item.title));
@@ -1419,7 +1540,7 @@ function getSubmitCategoryOptions() {
     );
   });
 
-  return options;
+  return options.sort((a, b) => Number(a.value === "Disziplin") - Number(b.value === "Disziplin"));
 }
 
 function parseSubmitCategoryValue(value) {
@@ -1815,7 +1936,7 @@ function buildPrintPages() {
       card.className = "print-card";
 
       const image = document.createElement("img");
-      image.src = item.image;
+      setReferenceImage(image, item);
       image.alt = item.title;
 
       const title = document.createElement("p");
