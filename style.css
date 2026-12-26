@@ -1106,3 +1106,5 @@ body:has(#referenceDetail[open]) { overflow: hidden; }
 .image-drop:focus-within { outline: 2px solid #111; }
 .image-drop input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
 .image-drop img { max-width: 100%; max-height: 140px; }
+
+.submit-reference form[hidden] { display: none; }

@@ -34,8 +34,7 @@ const LOCATION_LANDSCAPES = new Set([
 const CATEGORY_LABELS = {
   "Wer hats mir gezeigt?": "Shown by"
 };
-const EDIT_CODE = "alea";
-const EDIT_CODE_STORAGE_KEY = "alea-reference-edit-code";
+const EDITOR_SESSION = "alea-editor-session";
 const TITLE_FIRST_NAME_HINTS = new Set([
   "adolf", "alvar", "bernard", "christian", "giacomo", "giancarlo", "giuseppe",
   "gordon", "inger", "jean-philippe", "johannes", "leonardo", "ludwig",
@@ -644,19 +643,6 @@ function openReferenceEditor(item) {
     return;
   }
 
-  const code = window.prompt("Enter edit code:");
-
-  if (code !== EDIT_CODE) {
-    window.alert("Wrong code.");
-    return;
-  }
-
-  try {
-    sessionStorage.setItem(EDIT_CODE_STORAGE_KEY, code);
-  } catch (error) {
-    console.warn("Could not store edit code.", error);
-  }
-
   window.location.href = `edit.html?id=${encodeURIComponent(item.id)}`;
 }
 
@@ -755,7 +741,7 @@ function generateGallery() {
     edit.type = "button";
     edit.textContent = "⋮";
     edit.setAttribute("aria-label", "Edit " + item.title);
-    edit.title = "Edit (code only)";
+    edit.title = "Edit";
     edit.onclick = () => openReferenceEditor(item);
     div.append(content, edit);
 
@@ -858,7 +844,7 @@ function initSubmitForm() {
   runInitStep("new submit tags", initNewSubmitTags);
 
   if (isEditMode) {
-    initEditForm(form, status);
+    initEditorLogin(form, status);
     return;
   }
 
@@ -1141,19 +1127,62 @@ function getPromptTagTemplate() {
   return lines.length ? lines.join("\n") : "No existing tags are available yet.";
 }
 
-function initEditForm(form, status) {
-  const referenceId = new URLSearchParams(window.location.search).get("id");
-  const code = getStoredEditCode();
-  const duplicateButton = document.getElementById("duplicateReference");
+async function initEditorLogin(form, status) {
+  const login = document.getElementById("editorLogin");
+  const logout = document.getElementById("editorLogout");
+  const message = document.getElementById("loginStatus");
+  const input = document.getElementById("editorPassword");
+  const button = login.querySelector("button");
 
-  if (!referenceId || code !== EDIT_CODE) {
-    setSubmitStatus(status, "Edit code required. Please open this page from the reference menu.");
-    form.querySelectorAll("input, button, select").forEach(element => {
-      element.disabled = true;
-    });
-    return;
+  let activeToken;
+  function unlock(token) {
+    activeToken = token;
+    try { sessionStorage.setItem(EDITOR_SESSION, token); } catch {}
+    login.hidden = true;
+    logout.hidden = false;
+    form.hidden = false;
+    initEditForm(form, status, token);
   }
 
+  logout.onclick = async () => {
+    try {
+      await supabaseRpc("editor_logout", { p_token: activeToken });
+    } finally {
+      try { sessionStorage.removeItem(EDITOR_SESSION); } catch {}
+      window.location.replace("index.html");
+    }
+  };
+  login.onsubmit = async event => {
+    event.preventDefault();
+    button.disabled = true;
+    try {
+      const { data, error } = await supabaseRpc("editor_login", { p_password: input.value });
+      if (error || !data) throw error || new Error("Sign-in failed.");
+      input.value = "";
+      unlock(data);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  const token = getEditorToken();
+  if (!token) return;
+  button.disabled = true;
+  try {
+    const { data } = await supabaseRpc("editor_active", { p_token: token });
+    if (data === true) unlock(token);
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+
+function initEditForm(form, status, token) {
+  const referenceId = new URLSearchParams(window.location.search).get("id");
+  const duplicateButton = document.getElementById("duplicateReference");
   const reference = items.find(item => item.id === referenceId);
 
   if (!reference) {
@@ -1166,12 +1195,10 @@ function initEditForm(form, status) {
   const remove = document.getElementById("deleteReference");
   remove.addEventListener("click", async () => {
     if (!window.confirm("Delete “" + reference.title + "” from the archive? This cannot be undone.")) return;
-    const secret = window.prompt("Enter the private deletion code:");
-    if (!secret?.trim()) return;
     form.inert = true;
     try {
-      const { error } = await supabaseRpc("delete_reference", {
-        p_id: referenceId, p_delete_code: secret.trim()
+      const { error } = await supabaseRpc("editor_delete", {
+        p_id: referenceId, p_token: token
       });
       if (error) throw error;
       window.location.replace("index.html");
@@ -1217,7 +1244,7 @@ function initEditForm(form, status) {
 
     setSubmitStatus(status, "Saving changes...");
 
-    const { error } = await saveWithImage(record, () => updateReference(record, newTagsByCategory, code));
+    const { error } = await saveWithImage(record, () => updateReference(record, newTagsByCategory, token));
 
     if (error) {
       console.error(error);
@@ -1271,9 +1298,9 @@ async function duplicateEditedReference(form, status) {
   setSubmitStatus(status, "Entry duplicated. It will appear twice on the main page.");
 }
 
-function getStoredEditCode() {
+function getEditorToken() {
   try {
-    return sessionStorage.getItem(EDIT_CODE_STORAGE_KEY);
+    return sessionStorage.getItem(EDITOR_SESSION);
   } catch (error) {
     console.warn("Could not read edit code.", error);
     return null;
@@ -1327,13 +1354,11 @@ async function submitReference(record, newTagsByCategory) {
   return supabaseInsert("references", record);
 }
 
-async function updateReference(record, newTagsByCategory, code) {
-  const reference = items.find(item => item.id === record.id);
-  const changed = record.notes !== (reference?.notes || "");
-  const { error } = await supabaseRpc(changed ? "update_reference_notes" : "update_reference", {
-    ...(changed ? { p_notes: record.notes } : {}),
+async function updateReference(record, newTagsByCategory, token) {
+  const { error } = await supabaseRpc("editor_update", {
+    p_notes: record.notes,
     p_id: record.id,
-    p_code: code,
+    p_token: token,
     p_image: record.image,
     p_source: record.source,
     p_title: record.title,

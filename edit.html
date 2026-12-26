@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Edit reference</title>
   <link rel="stylesheet" href="https://use.typekit.net/ora0czs.css">
-  <link rel="stylesheet" href="style.css?v=166af51c5a">
+  <link rel="stylesheet" href="style.css?v=e553a3f0c3">
 </head>
 <body class="submit-page edit-page">
 
@@ -17,10 +17,17 @@
 
   <nav class="page-actions" aria-label="Page actions">
     <a class="button-link" href="index.html">Back to filtering</a>
+    <button type="button" id="editorLogout" hidden>Sign out</button>
   </nav>
 
   <section class="submit-reference">
-    <form id="submitForm">
+    <form id="editorLogin">
+      <label for="editorPassword">Editor password</label>
+      <input id="editorPassword" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+      <p id="loginStatus" role="status"></p>
+    </form>
+    <form id="submitForm" hidden>
       <span>Replace image</span>
         <label class="image-drop">
           <img hidden alt="Selected image">
@@ -68,7 +75,7 @@
 
   <script src="supabase-config.js"></script>
   <script src="images/references.js?v=29d843e9f3"></script>
-  <script src="script.js?v=8650da398d"></script>
+  <script src="script.js?v=2160634f94"></script>
 
 </body>
 </html>
