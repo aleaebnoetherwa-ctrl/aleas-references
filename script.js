@@ -686,8 +686,12 @@ function openReference(item) {
   image.alt = item.title;
   setReferenceImage(image, item);
   photo.replaceWith(image);
-  dialog.querySelector("h2").textContent = item.title;
-  dialog.querySelector("p").textContent = item.notes || "";
+  const { author, project } = splitReferenceTitle(item.title);
+  dialog.querySelector("#detailTitle strong").textContent = project ? author : "";
+  dialog.querySelector("#detailTitle span").textContent = project || item.title;
+  const notes = (item.notes || "").trim();
+  dialog.querySelector(".detail-notes").hidden = !notes;
+  dialog.querySelector(".detail-notes p").textContent = notes;
   tags.replaceChildren();
   item.tags.forEach(tag => {
     const button = document.createElement("button");
@@ -734,7 +738,16 @@ function generateGallery() {
     content.setAttribute("aria-label", item.title);
     content.onclick = () => openReference(item);
     const title = document.createElement("span");
-    title.textContent = item.title;
+    title.className = "card-caption";
+    const { author, project } = splitReferenceTitle(item.title);
+    if (author && project) {
+      const name = document.createElement("strong");
+      name.textContent = author;
+      title.append(name);
+    }
+    const work = document.createElement("span");
+    work.textContent = project || item.title;
+    title.append(work);
     content.append(image, title);
 
     const edit = document.createElement("button");

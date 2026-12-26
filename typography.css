@@ -1,0 +1,32 @@
+@font-face {
+  font-family: "Freight Big Local";
+  src: local("FreightBig Pro Book"), local("FreightBigProBook-Regular"), local("FreightBigPro-Book"), local("Freight Big Pro Book");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Freight Big Local";
+  src: local("FreightBig Pro Semibold"), local("FreightBigProSemibold-Regular"), local("FreightBigPro-Semibold"), local("Freight Big Pro Semibold");
+  font-weight: 600;
+}
+@font-face {
+  font-family: "Freight Big Local";
+  src: local("FreightBig Pro Book Italic"), local("FreightBigProBook-Italic"), local("FreightBigPro-BookItalic"), local("Freight Big Pro Book Italic");
+  font-style: italic;
+  font-weight: 400;
+}
+:root {
+  font-family: "freight-big-pro", "Freight Big Local", "Times New Roman", Times, serif;
+  font-size: 16px;
+}
+body, button, input, select, textarea, option, code, pre, small, h1, h2, h3, h4 {
+  font-family: inherit;
+  font-size: inherit;
+}
+h1, h2, h3, h4, strong, b { font-weight: 700; }
+@media screen {
+  h1 { font-size: 1.5rem; }
+  small, .suggestion-category, .disclaimer, .submit-help { font-size: .875rem; }
+}
+@media print {
+  :root { font-size: 9pt; }
+}

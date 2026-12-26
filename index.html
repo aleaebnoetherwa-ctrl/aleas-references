@@ -5,9 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Alea’s References</title>
+  <link rel="stylesheet" href="https://use.typekit.net/ora0czs.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="archive-page">
 
   <div class="header">
     <img src="images/logo.png" class="logo">
@@ -100,14 +101,18 @@
   <div id="printPages"></div>
 
   <div class="gallery"></div>
-  <dialog id="referenceDetail" aria-labelledby="detailTitle">
+  <dialog autofocus id="referenceDetail" aria-labelledby="detailTitle">
     <article>
-      <form method="dialog"><button autofocus>Close ×</button></form>
+      <form method="dialog">
+        <button class="detail-edit" type="button">Edit (code only)</button>
+        <button class="detail-close" aria-label="Close">X</button>
+      </form>
+      <div class="detail-notes" hidden>Notes:<p></p></div>
       <a target="_blank" rel="noopener noreferrer"><img alt=""></a>
-      <div class="detail-tags" aria-label="Filter by tag"></div>
-      <h2 id="detailTitle"></h2>
-      <p></p>
-      <button class="detail-edit" type="button">Edit (code only)</button>
+      <div class="detail-caption">
+        <div class="detail-tags" aria-label="Filter by tag"></div>
+        <h2 id="detailTitle"><strong></strong><span></span></h2>
+      </div>
     </article>
   </dialog>
 
